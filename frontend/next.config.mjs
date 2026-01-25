@@ -1,6 +1,6 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  // 开发时代理到 FastAPI，也可在前端直接用 NEXT_PUBLIC_API_URL
+  // Optional: proxy to FastAPI in dev; or use NEXT_PUBLIC_API_URL directly
   // async rewrites() {
   //   return [{ source: '/api/:path*', destination: 'http://localhost:8000/:path*' }];
   // },

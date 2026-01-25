@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-Personal Dietitian — a FastAPI-based backend that provides a dietary assistant API. Currently implements image upload with multi-layer validation (extension, file size, magic bytes, extension-content consistency). The project uses Chinese for user-facing messages and code comments.
+Personal Dietitian — a FastAPI-based backend that provides a dietary assistant API. Currently implements image upload with multi-layer validation (extension, file size, magic bytes, extension-content consistency). User-facing messages and code comments are in English.
 
 ## Project Structure
 
@@ -17,12 +17,12 @@ frontend/      — Next.js 14 (React 18, TypeScript, Tailwind, shadcn/ui, Zustan
   app/         — App Router: layout, page, globals.css
   components/  — ui (Button), api-status
   lib/         — utils (cn)
-  .env.local   — NEXT_PUBLIC_API_URL（ .env.local.example）
+  .env.local   — NEXT_PUBLIC_API_URL (copy from .env.local.example)
 ```
 
 ## Language Convention
 
-User-facing messages (API error/success messages) and code comments are written in Chinese. Keep this convention when adding new code.
+User-facing messages (API error/success messages) and code comments are in English. Keep this convention when adding new code.
 
 ## Commands
 
@@ -43,7 +43,7 @@ cd frontend && npm install
 cd frontend && npm run dev                                              
 cd frontend && npm run build && npm run start                            
 cd frontend && npm run lint                                             
-cd frontend && npx shadcn@latest add <组件名>                             
+cd frontend && npx shadcn@latest add <component-name>                             
 ```
 
 ## Architecture

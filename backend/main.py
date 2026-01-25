@@ -4,20 +4,28 @@ from enum import Enum
 from pathlib import Path
 
 from fastapi import FastAPI, File, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 app = FastAPI(title="Personal Dietitian API")
 
-# 图片上传目录
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:3000"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# Image upload directory
 UPLOAD_DIR = Path("uploads")
 UPLOAD_DIR.mkdir(exist_ok=True)
 
-# 配置常量
+# Config constants
 ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png"}
 MAX_FILE_SIZE = 10 * 1024 * 1024  # 10MB
-MIN_FILE_SIZE = 1024  # 1KB 最小文件大小
+MIN_FILE_SIZE = 1024  # 1KB minimum file size
 
-# 文件类型魔数签名 (Magic Bytes)
+# File type magic-byte signatures (Magic Bytes)
 IMAGE_SIGNATURES = {
     "jpeg": [
         b"\xff\xd8\xff\xe0",  # JPEG JFIF
@@ -33,9 +41,9 @@ IMAGE_SIGNATURES = {
 EXT_TYPE_MAP = {".jpg": "jpeg", ".jpeg": "jpeg", ".png": "png"}
 
 
-# ============ 响应模型 ============
+# ============ Response models ============
 class ValidationErrorCode(str, Enum):
-    """验证错误码"""
+    """Validation error codes"""
     FILE_EMPTY = "FILE_EMPTY"
     FILE_TOO_SMALL = "FILE_TOO_SMALL"
     FILE_TOO_LARGE = "FILE_TOO_LARGE"
@@ -45,7 +53,7 @@ class ValidationErrorCode(str, Enum):
 
 
 class ValidationError(BaseModel):
-    """验证错误详情"""
+    """Validation error details"""
     code: ValidationErrorCode
     message: str
     field: str = "file"
@@ -53,29 +61,29 @@ class ValidationError(BaseModel):
 
 
 class ValidationResponse(BaseModel):
-    """验证失败响应"""
+    """Validation failure response"""
     success: bool = False
     error: ValidationError
 
 
 class UploadSuccessResponse(BaseModel):
-    """上传成功响应"""
+    """Upload success response"""
     success: bool = True
-    message: str = "图片上传成功"
+    message: str = "Image uploaded successfully"
     data: dict
 
 
-# ============ 验证结果 ============
+# ============ Validation result ============
 @dataclass
 class ValidationResult:
-    """验证结果"""
+    """Validation result"""
     is_valid: bool
     error: ValidationError | None = None
     detected_type: str | None = None
 
 
 def format_size(size_bytes: int) -> str:
-    """格式化文件大小为可读字符串"""
+    """Format file size as human-readable string"""
     if size_bytes < 1024:
         return f"{size_bytes} B"
     elif size_bytes < 1024 * 1024:
@@ -84,9 +92,9 @@ def format_size(size_bytes: int) -> str:
         return f"{size_bytes / (1024 * 1024):.2f} MB"
 
 
-# ============ 验证函数 ============
+# ============ Validation functions ============
 def validate_file_size(content: bytes) -> ValidationResult:
-    """验证文件大小"""
+    """Validate file size"""
     size = len(content)
 
     if size == 0:
@@ -94,7 +102,7 @@ def validate_file_size(content: bytes) -> ValidationResult:
             is_valid=False,
             error=ValidationError(
                 code=ValidationErrorCode.FILE_EMPTY,
-                message="文件为空",
+                message="File is empty",
                 details={"size": 0}
             )
         )
@@ -104,7 +112,7 @@ def validate_file_size(content: bytes) -> ValidationResult:
             is_valid=False,
             error=ValidationError(
                 code=ValidationErrorCode.FILE_TOO_SMALL,
-                message=f"文件过小。最小要求 {format_size(MIN_FILE_SIZE)}",
+                message=f"File too small. Minimum required {format_size(MIN_FILE_SIZE)}",
                 details={
                     "size": size,
                     "size_formatted": format_size(size),
@@ -119,7 +127,7 @@ def validate_file_size(content: bytes) -> ValidationResult:
             is_valid=False,
             error=ValidationError(
                 code=ValidationErrorCode.FILE_TOO_LARGE,
-                message=f"文件过大。最大允许 {format_size(MAX_FILE_SIZE)}",
+                message=f"File too large. Maximum allowed {format_size(MAX_FILE_SIZE)}",
                 details={
                     "size": size,
                     "size_formatted": format_size(size),
@@ -135,7 +143,7 @@ def validate_file_size(content: bytes) -> ValidationResult:
 
 
 def validate_extension(filename: str) -> ValidationResult:
-    """验证文件扩展名"""
+    """Validate file extension"""
     file_ext = Path(filename).suffix.lower()
 
     if file_ext not in ALLOWED_EXTENSIONS:
@@ -143,7 +151,7 @@ def validate_extension(filename: str) -> ValidationResult:
             is_valid=False,
             error=ValidationError(
                 code=ValidationErrorCode.INVALID_EXTENSION,
-                message=f"不支持的文件格式",
+                message="Unsupported file format",
                 details={
                     "extension": file_ext,
                     "allowed_extensions": list(ALLOWED_EXTENSIONS)
@@ -155,7 +163,7 @@ def validate_extension(filename: str) -> ValidationResult:
 
 
 def validate_content_type(content: bytes) -> ValidationResult:
-    """验证文件内容类型（Magic Bytes）"""
+    """Validate file content type (Magic Bytes)"""
     for image_type, signatures in IMAGE_SIGNATURES.items():
         for signature in signatures:
             if content.startswith(signature):
@@ -165,14 +173,14 @@ def validate_content_type(content: bytes) -> ValidationResult:
         is_valid=False,
         error=ValidationError(
             code=ValidationErrorCode.INVALID_CONTENT,
-            message="无效的图片文件。文件内容不是有效的图片格式",
-            details={"hint": "请确保上传的是真实的JPG或PNG图片文件"}
+            message="Invalid image file. File content is not a valid image format",
+            details={"hint": "Please ensure you are uploading a real JPG or PNG image file"}
         )
     )
 
 
 def validate_extension_matches_content(file_ext: str, detected_type: str) -> ValidationResult:
-    """验证扩展名与内容类型是否匹配"""
+    """Validate that extension matches content type"""
     expected_type = EXT_TYPE_MAP.get(file_ext.lower())
 
     if detected_type != expected_type:
@@ -180,7 +188,7 @@ def validate_extension_matches_content(file_ext: str, detected_type: str) -> Val
             is_valid=False,
             error=ValidationError(
                 code=ValidationErrorCode.EXTENSION_MISMATCH,
-                message="文件扩展名与实际内容不匹配",
+                message="File extension does not match actual content",
                 details={
                     "extension": file_ext,
                     "expected_type": expected_type,
@@ -193,23 +201,23 @@ def validate_extension_matches_content(file_ext: str, detected_type: str) -> Val
 
 
 def validate_image(filename: str, content: bytes) -> ValidationResult:
-    """完整的图片验证流程"""
-    # 1. 验证扩展名
+    """Full image validation pipeline"""
+    # 1. Validate extension
     result = validate_extension(filename)
     if not result.is_valid:
         return result
 
-    # 2. 验证文件大小
+    # 2. Validate file size
     result = validate_file_size(content)
     if not result.is_valid:
         return result
 
-    # 3. 验证文件内容
+    # 3. Validate file content
     result = validate_content_type(content)
     if not result.is_valid:
         return result
 
-    # 4. 验证扩展名与内容匹配
+    # 4. Validate extension matches content
     file_ext = Path(filename).suffix.lower()
     result = validate_extension_matches_content(file_ext, result.detected_type)
     if not result.is_valid:
@@ -218,31 +226,31 @@ def validate_image(filename: str, content: bytes) -> ValidationResult:
     return ValidationResult(is_valid=True, detected_type=result.detected_type)
 
 
-# ============ API端点 ============
+# ============ API endpoints ============
 @app.post(
     "/upload/image",
     response_model=UploadSuccessResponse,
     responses={
-        400: {"model": ValidationResponse, "description": "验证失败"}
+        400: {"model": ValidationResponse, "description": "Validation failed"}
     }
 )
 async def upload_image(file: UploadFile = File(...)):
     """
-    上传图片文件
+    Upload image file
 
-    - **支持格式**: JPG, PNG
-    - **文件大小**: 1KB - 10MB
-    - **验证**: 扩展名 + 文件内容 + 一致性检查
+    - **Supported formats**: JPG, PNG
+    - **File size**: 1KB - 10MB
+    - **Validation**: extension + file content + consistency check
     """
     content = await file.read()
 
-    # 执行验证
+    # Run validation
     validation = validate_image(file.filename, content)
 
     if not validation.is_valid:
         return ValidationResponse(error=validation.error).model_dump()
 
-    # 生成唯一文件名并保存
+    # Generate unique filename and save
     file_ext = Path(file.filename).suffix.lower()
     unique_filename = f"{uuid.uuid4()}{file_ext}"
     file_path = UPLOAD_DIR / unique_filename

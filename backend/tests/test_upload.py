@@ -1,5 +1,5 @@
 """
-图片上传API测试
+Image upload API tests
 """
 import io
 from pathlib import Path
@@ -12,20 +12,20 @@ from main import app, UPLOAD_DIR, MAX_FILE_SIZE, MIN_FILE_SIZE
 client = TestClient(app)
 
 
-# ============ 测试数据 ============
-# 有效的图片文件头 (Magic Bytes)
+# ============ Test data ============
+# Valid image file headers (Magic Bytes)
 VALID_JPEG_HEADER = b"\xff\xd8\xff\xe0" + b"\x00" * 1024
 VALID_PNG_HEADER = b"\x89PNG\r\n\x1a\n" + b"\x00" * 1024
 
-# 无效的文件内容
+# Invalid file content
 INVALID_CONTENT = b"This is not an image file" + b"\x00" * 1024
 
 
 class TestUploadImageSuccess:
-    """测试上传成功的场景"""
+    """Test successful upload scenarios"""
 
     def test_upload_valid_jpeg(self):
-        """测试上传有效的JPEG图片"""
+        """Test uploading a valid JPEG image"""
         file_content = VALID_JPEG_HEADER
         response = client.post(
             "/upload/image",
@@ -35,13 +35,13 @@ class TestUploadImageSuccess:
         assert response.status_code == 200
         data = response.json()
         assert data["success"] is True
-        assert data["message"] == "图片上传成功"
+        assert data["message"] == "Image uploaded successfully"
         assert data["data"]["original_filename"] == "test.jpg"
         assert data["data"]["type"] == "jpeg"
         assert data["data"]["size"] == len(file_content)
 
     def test_upload_valid_png(self):
-        """测试上传有效的PNG图片"""
+        """Test uploading a valid PNG image"""
         file_content = VALID_PNG_HEADER
         response = client.post(
             "/upload/image",
@@ -54,7 +54,7 @@ class TestUploadImageSuccess:
         assert data["data"]["type"] == "png"
 
     def test_upload_jpeg_with_jpeg_extension(self):
-        """测试使用.jpeg扩展名上传"""
+        """Test upload with .jpeg extension"""
         file_content = VALID_JPEG_HEADER
         response = client.post(
             "/upload/image",
@@ -65,7 +65,7 @@ class TestUploadImageSuccess:
         assert response.json()["success"] is True
 
     def test_uploaded_file_exists(self):
-        """测试上传后文件确实存在"""
+        """Test that uploaded file exists on disk"""
         file_content = VALID_JPEG_HEADER
         response = client.post(
             "/upload/image",
@@ -76,16 +76,16 @@ class TestUploadImageSuccess:
         file_path = Path(data["data"]["path"])
         assert file_path.exists()
 
-        # 清理测试文件
+        # Clean up test file
         file_path.unlink()
 
 
 class TestUploadImageExtensionValidation:
-    """测试文件扩展名验证"""
+    """Test file extension validation"""
 
     @pytest.mark.parametrize("extension", [".gif", ".webp", ".bmp", ".tiff", ".exe", ".txt"])
     def test_invalid_extension(self, extension):
-        """测试不支持的文件扩展名"""
+        """Test unsupported file extensions"""
         response = client.post(
             "/upload/image",
             files={"file": (f"test{extension}", io.BytesIO(VALID_JPEG_HEADER), "application/octet-stream")}
@@ -98,7 +98,7 @@ class TestUploadImageExtensionValidation:
         assert extension in str(data["error"]["details"]["extension"])
 
     def test_no_extension(self):
-        """测试没有扩展名的文件"""
+        """Test file with no extension"""
         response = client.post(
             "/upload/image",
             files={"file": ("testfile", io.BytesIO(VALID_JPEG_HEADER), "application/octet-stream")}
@@ -111,10 +111,10 @@ class TestUploadImageExtensionValidation:
 
 
 class TestUploadImageSizeValidation:
-    """测试文件大小验证"""
+    """Test file size validation"""
 
     def test_empty_file(self):
-        """测试空文件"""
+        """Test empty file"""
         response = client.post(
             "/upload/image",
             files={"file": ("test.jpg", io.BytesIO(b""), "image/jpeg")}
@@ -126,9 +126,9 @@ class TestUploadImageSizeValidation:
         assert data["error"]["code"] == "FILE_EMPTY"
 
     def test_file_too_small(self):
-        """测试文件过小"""
-        # 创建小于 MIN_FILE_SIZE 的文件
-        small_content = b"\xff\xd8\xff\xe0" + b"\x00" * 100  # 约104字节
+        """Test file too small"""
+        # Create file smaller than MIN_FILE_SIZE
+        small_content = b"\xff\xd8\xff\xe0" + b"\x00" * 100  # ~104 bytes
         response = client.post(
             "/upload/image",
             files={"file": ("test.jpg", io.BytesIO(small_content), "image/jpeg")}
@@ -141,8 +141,8 @@ class TestUploadImageSizeValidation:
         assert "min_size" in data["error"]["details"]
 
     def test_file_too_large(self):
-        """测试文件过大"""
-        # 创建大于 MAX_FILE_SIZE 的文件
+        """Test file too large"""
+        # Create file larger than MAX_FILE_SIZE
         large_content = VALID_JPEG_HEADER + b"\x00" * (MAX_FILE_SIZE + 1000)
         response = client.post(
             "/upload/image",
@@ -156,8 +156,8 @@ class TestUploadImageSizeValidation:
         assert "exceeded_by" in data["error"]["details"]
 
     def test_file_at_max_size(self):
-        """测试文件刚好等于最大大小"""
-        # 创建刚好等于 MAX_FILE_SIZE 的文件
+        """Test file exactly at maximum size"""
+        # Create file exactly equal to MAX_FILE_SIZE
         exact_content = VALID_JPEG_HEADER + b"\x00" * (MAX_FILE_SIZE - len(VALID_JPEG_HEADER))
         response = client.post(
             "/upload/image",
@@ -168,12 +168,12 @@ class TestUploadImageSizeValidation:
         data = response.json()
         assert data["success"] is True
 
-        # 清理测试文件
+        # Clean up test file
         Path(data["data"]["path"]).unlink()
 
     def test_file_at_min_size(self):
-        """测试文件刚好等于最小大小"""
-        # 创建刚好等于 MIN_FILE_SIZE 的文件
+        """Test file exactly at minimum size"""
+        # Create file exactly equal to MIN_FILE_SIZE
         exact_content = VALID_JPEG_HEADER + b"\x00" * (MIN_FILE_SIZE - len(VALID_JPEG_HEADER))
         response = client.post(
             "/upload/image",
@@ -184,15 +184,15 @@ class TestUploadImageSizeValidation:
         data = response.json()
         assert data["success"] is True
 
-        # 清理测试文件
+        # Clean up test file
         Path(data["data"]["path"]).unlink()
 
 
 class TestUploadImageContentValidation:
-    """测试文件内容验证"""
+    """Test file content validation"""
 
     def test_invalid_content(self):
-        """测试无效的文件内容"""
+        """Test invalid file content"""
         response = client.post(
             "/upload/image",
             files={"file": ("test.jpg", io.BytesIO(INVALID_CONTENT), "image/jpeg")}
@@ -204,7 +204,7 @@ class TestUploadImageContentValidation:
         assert data["error"]["code"] == "INVALID_CONTENT"
 
     def test_extension_content_mismatch_png_as_jpg(self):
-        """测试PNG内容使用JPG扩展名"""
+        """Test PNG content with JPG extension"""
         response = client.post(
             "/upload/image",
             files={"file": ("test.jpg", io.BytesIO(VALID_PNG_HEADER), "image/png")}
@@ -218,7 +218,7 @@ class TestUploadImageContentValidation:
         assert data["error"]["details"]["actual_type"] == "png"
 
     def test_extension_content_mismatch_jpg_as_png(self):
-        """测试JPEG内容使用PNG扩展名"""
+        """Test JPEG content with PNG extension"""
         response = client.post(
             "/upload/image",
             files={"file": ("test.png", io.BytesIO(VALID_JPEG_HEADER), "image/jpeg")}
@@ -231,10 +231,10 @@ class TestUploadImageContentValidation:
 
 
 class TestUploadImageEdgeCases:
-    """测试边界情况"""
+    """Test edge cases"""
 
     def test_uppercase_extension(self):
-        """测试大写扩展名"""
+        """Test uppercase extension"""
         response = client.post(
             "/upload/image",
             files={"file": ("test.JPG", io.BytesIO(VALID_JPEG_HEADER), "image/jpeg")}
@@ -243,11 +243,11 @@ class TestUploadImageEdgeCases:
         assert response.status_code == 200
         assert response.json()["success"] is True
 
-        # 清理测试文件
+        # Clean up test file
         Path(response.json()["data"]["path"]).unlink()
 
     def test_mixed_case_extension(self):
-        """测试混合大小写扩展名"""
+        """Test mixed-case extension"""
         response = client.post(
             "/upload/image",
             files={"file": ("test.JpG", io.BytesIO(VALID_JPEG_HEADER), "image/jpeg")}
@@ -256,11 +256,11 @@ class TestUploadImageEdgeCases:
         assert response.status_code == 200
         assert response.json()["success"] is True
 
-        # 清理测试文件
+        # Clean up test file
         Path(response.json()["data"]["path"]).unlink()
 
     def test_filename_with_spaces(self):
-        """测试文件名包含空格"""
+        """Test filename with spaces"""
         response = client.post(
             "/upload/image",
             files={"file": ("my test image.jpg", io.BytesIO(VALID_JPEG_HEADER), "image/jpeg")}
@@ -269,11 +269,11 @@ class TestUploadImageEdgeCases:
         assert response.status_code == 200
         assert response.json()["success"] is True
 
-        # 清理测试文件
+        # Clean up test file
         Path(response.json()["data"]["path"]).unlink()
 
     def test_unique_filenames(self):
-        """测试生成的文件名是唯一的"""
+        """Test that generated filenames are unique"""
         filenames = set()
         for _ in range(5):
             response = client.post(
@@ -283,17 +283,17 @@ class TestUploadImageEdgeCases:
             data = response.json()
             filenames.add(data["data"]["filename"])
 
-            # 清理测试文件
+            # Clean up test file
             Path(data["data"]["path"]).unlink()
 
-        assert len(filenames) == 5  # 所有文件名应该不同
+        assert len(filenames) == 5  # All filenames should differ
 
 
 class TestRootEndpoint:
-    """测试根端点"""
+    """Test root endpoint"""
 
     def test_root(self):
-        """测试根路径"""
+        """Test root path"""
         response = client.get("/")
         assert response.status_code == 200
         data = response.json()
@@ -301,12 +301,12 @@ class TestRootEndpoint:
         assert "docs" in data
 
 
-# ============ 清理 ============
+# ============ Cleanup ============
 @pytest.fixture(autouse=True)
 def cleanup():
-    """测试完成后清理上传目录中的测试文件"""
+    """Clean up test files in upload directory after each test"""
     yield
-    # 清理所有测试生成的文件
+    # Remove all test-generated files
     for file in UPLOAD_DIR.glob("*"):
         if file.is_file():
             file.unlink()
